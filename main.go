@@ -485,7 +485,7 @@ func (a *appModel) loginView() {
 
 		ui.Box().Style(s.Height(8))
 
-		ui.Column().Style(s.Width(380), s.Padding(20), s.Gap(10),
+		ui.Column().Style(dialogWidth(), s.Padding(20), s.Gap(10),
 			s.Background(s.Palette.Surface), s.Radius(12)).Children(func() {
 			ui.Text("Supabase 连接").Style(s.FontWeight(s.Bold))
 			ui.TextInput(supaURL).Placeholder("https://xxxx.supabase.co").Label("项目 URL")
@@ -599,7 +599,7 @@ func (a *appModel) resetPasswordDialog(panel ui.Element) {
 		}()
 	}
 
-	ui.Column().Style(s.Width(440), s.Gap(10)).Children(func() {
+	ui.Column().Style(wideDialogWidth(), s.Gap(10)).Children(func() {
 		ui.Text("找回密码").Style(titleStyle)
 		ui.Text("1. 输入注册邮箱，接收 Supabase 发来的重置邮件").Style(s.FontSize(12), mutedStyle)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
@@ -631,37 +631,79 @@ var (
 
 func (a *appModel) mainView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
-		// Top bar
-		ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(10), s.Align(s.Center)).Children(func() {
-			ui.Text("年度目标").Style(s.FontSize(19), s.FontWeight(s.Bold))
-			ui.Button("‹").OnClick(func() { a.changeYear(-1) })
-			ui.Textf("%d", a.year).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Width(56), s.TextAlign(s.Center))
-			ui.Button("›").OnClick(func() { a.changeYear(1) })
-			ui.Text(a.status).Style(s.FontSize(12), mutedStyle)
-			ui.Box().Style(s.Grow(1))
+		addGoal := func() {
+			a.editing.Set(nil)
+			a.goalEdit.Set(true)
+		}
+		profileBtn := func() {
 			ui.Button(func() string {
+				if isMobile() {
+					return ""
+				}
 				return displayName(a.profile.Get(), a.cfg.Email)
 			}).OnClick(func() { a.page.Set("profile") }).Children(func() {
 				a.avatarView(24)
 			})
-			ui.Button("同步").OnClick(func() { a.refresh() })
-			ui.PrimaryButton("+ 新增目标").OnClick(func() {
-				a.editing.Set(nil)
-				a.goalEdit.Set(true)
+		}
+
+		// Top bar
+		if isMobile() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+					ui.Text("年度目标").Style(s.FontSize(18), s.FontWeight(s.Bold))
+					ui.Box().Style(s.Grow(1))
+					profileBtn()
+					ui.PrimaryButton("＋ 目标").OnClick(addGoal)
+				})
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+					ui.Button("‹").OnClick(func() { a.changeYear(-1) })
+					ui.Textf("%d", a.year).Style(s.FontSize(17), s.FontWeight(s.Bold))
+					ui.Button("›").OnClick(func() { a.changeYear(1) })
+					ui.Text(a.status).Style(s.FontSize(11), mutedStyle, s.MaxLines(1))
+					ui.Box().Style(s.Grow(1))
+					ui.Button("同步").OnClick(func() { a.refresh() })
+				})
 			})
-		})
+		} else {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(10), s.Align(s.Center)).Children(func() {
+				ui.Text("年度目标").Style(s.FontSize(19), s.FontWeight(s.Bold))
+				ui.Button("‹").OnClick(func() { a.changeYear(-1) })
+				ui.Textf("%d", a.year).Style(s.FontSize(18), s.FontWeight(s.Bold), s.Width(56), s.TextAlign(s.Center))
+				ui.Button("›").OnClick(func() { a.changeYear(1) })
+				ui.Text(a.status).Style(s.FontSize(12), mutedStyle)
+				ui.Box().Style(s.Grow(1))
+				profileBtn()
+				ui.Button("同步").OnClick(func() { a.refresh() })
+				ui.PrimaryButton("+ 新增目标").OnClick(addGoal)
+			})
+		}
 
 		// Tabs
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16), s.Gap(6)).Children(func() {
-			for _, t := range []struct{ Key, Label string }{
-				{"board", "目标看板"}, {"calendar", "打卡日历"}, {"trend", "趋势"},
-				{"summary", "年终总结"}, {"profile", "个人资料"},
-				{"theme", "主题外观"}, {"account", "账号"},
-			} {
-				item := t
-				ui.Button(item.Label).OnClick(func() { a.page.Set(item.Key) })
-			}
-		})
+		tabs := []struct{ Key, Label string }{
+			{"board", "目标看板"}, {"calendar", "打卡日历"}, {"trend", "趋势"},
+			{"summary", "年终总结"}, {"profile", "个人资料"},
+			{"theme", "主题外观"}, {"account", "账号"},
+		}
+		if isMobile() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10), s.Gap(4)).Children(func() {
+				for start := 0; start < len(tabs); start += 4 {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						for _, t := range tabs[start:min(start+4, len(tabs))] {
+							item := t
+							ui.Button(item.Label).Style(s.Grow(1), s.Padding(6, 4)).
+								OnClick(func() { a.page.Set(item.Key) })
+						}
+					})
+				}
+			})
+		} else {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16), s.Gap(6)).Children(func() {
+				for _, t := range tabs {
+					item := t
+					ui.Button(item.Label).OnClick(func() { a.page.Set(item.Key) })
+				}
+			})
+		}
 
 		ui.Dynamic(func() {
 			switch a.page.Get() {
@@ -785,21 +827,42 @@ func (a *appModel) goalCard(g Goal) {
 	})
 
 	ui.Column().Style(cardStyle).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(g.Title).Style(titleStyle)
-			ui.Box().Style(s.Grow(1))
-			ui.Text(func() string {
-				return fmt.Sprintf("%s / %s %s  ·  %.0f%%",
-					fmtNum(done.Get()), fmtNum(g.Target), g.Unit, pct.Get())
-			}).Style(mutedStyle)
-			ui.PrimaryButton("今日记录").OnClick(func() { a.logGoal.Set(&g) })
-			ui.Button("编辑").OnClick(func() {
-				a.editing.Set(&g)
-				a.goalEdit.Set(true)
+		if isMobile() {
+			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+				ui.Text(g.Title).Style(titleStyle)
+				ui.Box().Style(s.Grow(1))
+				ui.Text(func() string { return fmt.Sprintf("%.0f%%", pct.Get()) }).
+					Style(s.TextColor(s.Palette.Accent), s.FontWeight(s.Bold))
 			})
-			ui.Button("删除").OnClick(func() { a.delGoal.Set(g.ID) })
-		})
-		ui.ProgressBar(func() float64 { return pct.Get() / 100 }).Style(s.Height(8), s.Radius(4))
+			ui.Text(func() string {
+				return fmt.Sprintf("%s / %s %s", fmtNum(done.Get()), fmtNum(g.Target), g.Unit)
+			}).Style(s.FontSize(12), mutedStyle)
+			ui.ProgressBar(func() float64 { return pct.Get() / 100 }).Style(s.Height(8), s.Radius(4))
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.PrimaryButton("今日记录").Style(s.Grow(1)).OnClick(func() { a.logGoal.Set(&g) })
+				ui.Button("编辑").Style(s.Grow(1)).OnClick(func() {
+					a.editing.Set(&g)
+					a.goalEdit.Set(true)
+				})
+				ui.Button("删除").OnClick(func() { a.delGoal.Set(g.ID) })
+			})
+		} else {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(g.Title).Style(titleStyle)
+				ui.Box().Style(s.Grow(1))
+				ui.Text(func() string {
+					return fmt.Sprintf("%s / %s %s  ·  %.0f%%",
+						fmtNum(done.Get()), fmtNum(g.Target), g.Unit, pct.Get())
+				}).Style(mutedStyle)
+				ui.PrimaryButton("今日记录").OnClick(func() { a.logGoal.Set(&g) })
+				ui.Button("编辑").OnClick(func() {
+					a.editing.Set(&g)
+					a.goalEdit.Set(true)
+				})
+				ui.Button("删除").OnClick(func() { a.delGoal.Set(g.ID) })
+			})
+			ui.ProgressBar(func() float64 { return pct.Get() / 100 }).Style(s.Height(8), s.Radius(4))
+		}
 		ui.Show(func() bool { return g.Note != "" }, func() {
 			ui.Text(g.Note).Style(s.FontSize(12), mutedStyle)
 		})
@@ -896,7 +959,7 @@ func (a *appModel) goalEditor(panel ui.Element) {
 		}()
 	}
 
-	ui.Column().Style(s.Width(380), s.Gap(10)).Children(func() {
+	ui.Column().Style(dialogWidth(), s.Gap(10)).Children(func() {
 		ui.Text(func() string {
 			if isNew {
 				return fmt.Sprintf("新增 %d 年目标", a.year.Peek())
@@ -990,7 +1053,7 @@ func (a *appModel) logEditor(g *Goal, panel ui.Element) {
 		applyTotal(v)
 	}
 
-	ui.Column().Style(s.Width(380), s.Gap(10)).Children(func() {
+	ui.Column().Style(dialogWidth(), s.Gap(10)).Children(func() {
 		ui.Text("记录进度 · " + g.Title).Style(titleStyle)
 		ui.Text(func() string {
 			return fmt.Sprintf("目标 %s %s  ·  当前累计 %s %s",
@@ -1028,7 +1091,7 @@ func (a *appModel) deleteConfirm(id string, panel ui.Element) {
 		a.delGoal.Set("")
 		return
 	}
-	ui.Column().Style(s.Width(340), s.Gap(12)).Children(func() {
+	ui.Column().Style(dialogWidth(), s.Gap(12)).Children(func() {
 		ui.Text("删除目标").Style(titleStyle)
 		ui.Text(fmt.Sprintf("确定删除「%s」吗？该目标的所有每日记录也会一并删除，无法恢复。", g.Title))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
@@ -1111,14 +1174,25 @@ func (a *appModel) calendarView() {
 			}
 
 			ui.Column().Style(cardStyle).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
-					ui.Button("‹").OnClick(func() { a.shiftMonth(-1) })
-					ui.Text(fmt.Sprintf("%d 年 %d 月", year, month)).Style(titleStyle)
-					ui.Button("›").OnClick(func() { a.shiftMonth(1) })
-					ui.Box().Style(s.Grow(1))
+				if isMobile() {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+						ui.Button("‹").OnClick(func() { a.shiftMonth(-1) })
+						ui.Text(fmt.Sprintf("%d 年 %d 月", year, month)).Style(titleStyle)
+						ui.Button("›").OnClick(func() { a.shiftMonth(1) })
+						ui.Box().Style(s.Grow(1))
+					})
 					ui.Text(fmt.Sprintf("本月打卡 %d 天 · 全年打卡 %d 天", monthDays, yearDays)).
-						Style(mutedStyle)
-				})
+						Style(s.FontSize(12), mutedStyle)
+				} else {
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+						ui.Button("‹").OnClick(func() { a.shiftMonth(-1) })
+						ui.Text(fmt.Sprintf("%d 年 %d 月", year, month)).Style(titleStyle)
+						ui.Button("›").OnClick(func() { a.shiftMonth(1) })
+						ui.Box().Style(s.Grow(1))
+						ui.Text(fmt.Sprintf("本月打卡 %d 天 · 全年打卡 %d 天", monthDays, yearDays)).
+							Style(mutedStyle)
+					})
+				}
 				ui.Text("颜色深浅代表当天打卡强度；格子里显示当天完成的项目与数值，悬停或点击日期可在下方看完整明细。").
 					Style(s.FontSize(12), mutedStyle)
 				ui.Box().Style(s.Height(4))
@@ -1135,8 +1209,12 @@ func (a *appModel) calendarView() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Padding(0, 0, 4, 0)).Children(func() {
 						for i := 0; i < 7; i++ {
 							dayNum := start + i - offset + 1
+							cellH := float32(76)
+							if isMobile() {
+								cellH = 62
+							}
 							if dayNum < 1 || dayNum > days {
-								ui.Box().Style(s.Grow(1), s.Height(76))
+								ui.Box().Style(s.Grow(1), s.Height(cellH))
 								continue
 							}
 							dayStr := fmt.Sprintf("%s-%02d", prefix, dayNum)
@@ -1156,7 +1234,11 @@ func (a *appModel) calendarView() {
 									bg = s.Palette.Accent.Alpha(0.28)
 								}
 							}
-							ui.Box().Style(s.Grow(1), s.Height(76), s.Radius(6), s.Padding(6),
+							pad := float32(6)
+							if isMobile() {
+								pad = 3
+							}
+							ui.Box().Style(s.Grow(1), s.Height(cellH), s.Radius(6), s.Padding(pad),
 								s.Background(bg), s.Gap(2), s.Align(s.Start), s.Justify(s.Start),
 								s.When(func() bool { return a.calSelected.Get() == dayStr },
 									s.BorderWidth(2), s.BorderColor(s.Palette.Accent))).
@@ -1179,8 +1261,12 @@ func (a *appModel) calendarView() {
 									ui.Text(strconv.Itoa(dayNum)).Style(
 										s.TextColor(fg), s.FontSize(13), s.FontWeight(s.Bold))
 									if brief != "" {
+										lines := 3
+										if isMobile() {
+											lines = 2
+										}
 										ui.Text(brief).Style(
-											s.TextColor(fg), s.FontSize(10), s.MaxLines(3))
+											s.TextColor(fg), s.FontSize(10), s.MaxLines(lines))
 									}
 								})
 						}
@@ -1442,10 +1528,12 @@ func (a *appModel) themeView() {
 							ui.Text(spec.Description).Style(s.FontSize(12), mutedStyle)
 						})
 						ui.Box().Style(s.Grow(1))
-						ui.Box().Style(s.Width(100), s.Height(8), s.Radius(4),
-							s.Background(spec.Accent.Alpha(0.25))).Children(func() {
-							ui.Box().Style(s.Width(65), s.Height(8), s.Radius(4), s.Background(spec.Accent))
-						})
+						if !isMobile() {
+							ui.Box().Style(s.Width(100), s.Height(8), s.Radius(4),
+								s.Background(spec.Accent.Alpha(0.25))).Children(func() {
+								ui.Box().Style(s.Width(65), s.Height(8), s.Radius(4), s.Background(spec.Accent))
+							})
+						}
 						ui.Text(func() string {
 							if a.themeID.Get() == spec.ID {
 								return "✓ 使用中"
@@ -1481,31 +1569,47 @@ func (a *appModel) profileView() {
 		ui.Column().Style(cardStyle).Children(func() {
 			ui.Text("修改昵称").Style(titleStyle)
 			ui.Text("昵称会跟着账号同步，在所有设备上显示。").Style(s.FontSize(12), mutedStyle)
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.TextInput(nick).Placeholder("你的昵称").Label("昵称").
-					Style(s.Grow(1), s.MinWidth(240))
-				ui.PrimaryButton("保存昵称").Style(s.NoShrink(true)).OnClick(func() {
-					name := strings.TrimSpace(nick.Peek())
-					if name == "" {
-						a.status.Set("昵称不能为空")
-						return
-					}
-					a.saveProfile(func(p *Profile) { p.DisplayName = name })
+			saveNick := func() {
+				name := strings.TrimSpace(nick.Peek())
+				if name == "" {
+					a.status.Set("昵称不能为空")
+					return
+				}
+				a.saveProfile(func(p *Profile) { p.DisplayName = name })
+			}
+			if isMobile() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					ui.TextInput(nick).Placeholder("你的昵称").Label("昵称").Style(s.Width(s.Fill))
+					ui.PrimaryButton("保存昵称").OnClick(saveNick)
 				})
-			})
+			} else {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.TextInput(nick).Placeholder("你的昵称").Label("昵称").
+						Style(s.Grow(1), s.MinWidth(240))
+					ui.PrimaryButton("保存昵称").Style(s.NoShrink(true)).OnClick(saveNick)
+				})
+			}
 		})
 
 		ui.Column().Style(cardStyle).Children(func() {
 			ui.Text("头像").Style(titleStyle)
 			ui.Text("选一个预设图案，或上传自己的照片（自动同步）").Style(s.FontSize(12), mutedStyle)
-			ui.Row().Style(s.Gap(8)).Children(func() {
-				for _, e := range avatarPresets {
-					emoji := e
-					ui.Button(emoji).OnClick(func() {
-						a.saveProfile(func(p *Profile) {
-							p.AvatarEmoji = emoji
-							p.AvatarURL = ""
-						})
+			step := len(avatarPresets)
+			if isMobile() {
+				step = 4
+			}
+			ui.Column().Style(s.Gap(6)).Children(func() {
+				for i := 0; i < len(avatarPresets); i += step {
+					ui.Row().Style(s.Gap(6)).Children(func() {
+						for _, e := range avatarPresets[i:min(i+step, len(avatarPresets))] {
+							emoji := e
+							ui.Button(emoji).Style(s.Grow(1)).OnClick(func() {
+								a.saveProfile(func(p *Profile) {
+									p.AvatarEmoji = emoji
+									p.AvatarURL = ""
+								})
+							})
+						}
 					})
 				}
 			})
@@ -1609,8 +1713,18 @@ func main() {
 			Title:     "年度目标",
 			Width:     960,
 			Height:    680,
-			MinWidth:  520,
-			MinHeight: 420,
+			MinWidth: func() int {
+				if isMobile() {
+					return 320
+				}
+				return 520
+			}(),
+			MinHeight: func() int {
+				if isMobile() {
+					return 480
+				}
+				return 420
+			}(),
 			StateKey:  "main",
 			Content:   ui.View(a.view),
 		})

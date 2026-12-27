@@ -35,7 +35,13 @@ go tool mygo dev
 打包成 macOS App：
 
 ```bash
-go tool mygo build -platform darwin/arm64
+go tool mygo build -platform darwin/universal   # Apple Silicon + Intel，生成 .app 和 .dmg
+```
+
+打包 Android APK（需要 Android SDK + JDK 17 + NDK，通过 `ANDROID_HOME` / `ANDROID_NDK_HOME` / `JAVA_HOME` 指定）：
+
+```bash
+go tool mygo build -platform android/arm64      # 生成 15 MB 的 .apk 和 .aab
 ```
 
 ## 数据模型
