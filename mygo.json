@@ -1,0 +1,10 @@
+{
+  "name": "年度目标",
+  "slug": "yeargoals",
+  "identifier": "com.example.yeargoals",
+  "version": "0.1.0",
+  "out": "build",
+  "urlSchemes": ["yeargoals"],
+  "ios": { "minimumSystemVersion": "17.0" },
+  "android": { "minSdk": 26 }
+}

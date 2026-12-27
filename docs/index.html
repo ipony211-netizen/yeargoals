@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>年度目标 · macOS 量化目标管理</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #0d1117; color: #e6edf3; line-height: 1.7;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 64px 24px 96px; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: rgba(88,166,255,.15); color: #79c0ff; font-size: 13px; }
+  h1 { font-size: 44px; margin: 18px 0 8px; letter-spacing: -1px; }
+  .sub { color: #8b949e; font-size: 18px; margin: 0 0 32px; }
+  .hero {
+    background: #161b22; border: 1px solid #30363d; border-radius: 16px;
+    padding: 32px; margin-bottom: 28px;
+  }
+  .btn {
+    display: inline-block; background: #2563eb; color: #fff; text-decoration: none;
+    font-weight: 600; font-size: 16px; padding: 13px 26px; border-radius: 10px;
+  }
+  .btn:hover { background: #1d4ed8; }
+  .meta { color: #8b949e; font-size: 13px; margin-top: 14px; }
+  h2 { font-size: 22px; margin: 36px 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 18px 20px; }
+  .card b { display: block; margin-bottom: 6px; color: #e6edf3; }
+  .card span { color: #8b949e; font-size: 14px; }
+  pre { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 14px 18px;
+    overflow-x: auto; font-size: 14px; }
+  .note { color: #d29922; font-size: 14px; }
+  footer { color: #6e7681; font-size: 13px; margin-top: 48px; border-top: 1px solid #30363d; padding-top: 20px; }
+  code { background: #21262d; padding: 2px 6px; border-radius: 5px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">macOS · 免费开源</span>
+  <h1>年度目标</h1>
+  <p class="sub">把今年的计划变成可量化的数字，每天记一笔，年底看结果。</p>
+
+  <div class="hero">
+    <a class="btn" href="./yeargoals-0.1.0.dmg" download>下载 macOS 版（DMG · 8.6 MB）</a>
+    <div class="meta">支持 macOS 13 及以上 · Apple Silicon 与 Intel 通用 · 版本 0.1.0</div>
+  </div>
+
+  <h2>它能做什么</h2>
+  <div class="grid">
+    <div class="card"><b>量化年度目标</b><span>设定目标数值和单位，按学习成长、健康运动等分类管理。</span></div>
+    <div class="card"><b>每日记录与完成率</b><span>一键累加进度，进度条、柱状图和趋势曲线实时反馈。</span></div>
+    <div class="card"><b>打卡日历</b><span>色阶显示打卡强度，格子里直接写当天完成了哪些项目与数量。</span></div>
+    <div class="card"><b>年终总结</b><span>一键看清完成了几个、没完成几个，并复制到新的一年。</span></div>
+    <div class="card"><b>账号同步</b><span>目标、记录、昵称、头像和主题通过 Supabase 随账号跨设备同步。</span></div>
+    <div class="card"><b>6 套配色 + 深浅色</b><span>深海蓝、森林绿、落日橙、樱花粉、紫罗兰、石墨灰，一键切换。</span></div>
+  </div>
+
+  <h2>安装方法</h2>
+  <pre>1. 下载 yeargoals-0.1.0.dmg 并双击打开
+2. 把「年度目标」拖进「应用程序」文件夹
+3. 打开 App，填写 Supabase 项目 URL 和 Publishable Key，注册/登录即可</pre>
+  <p class="note">提示：当前版本使用临时签名，首次打开时 macOS 可能提示「无法验证开发者」。在 Finder 中按住 Control 点击 App →「打开」，或到「系统设置 → 隐私与安全性」点「仍要打开」即可。</p>
+
+  <footer>基于 Go + MyGo 构建的原生 macOS 应用 · MIT License</footer>
+</div>
+</body>
+</html>
