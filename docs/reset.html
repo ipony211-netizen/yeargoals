@@ -44,6 +44,7 @@ const PUBLISHABLE_KEY = "sb_publishable_8xoHkz-j2WWUury6i8_rHw_tOyMsQTE";
 
 const params = new URLSearchParams(location.hash.slice(1));
 const token = params.get("access_token");
+const nonce = params.get("nonce");
 const errCode = params.get("error_code") || params.get("error");
 const msg = document.getElementById("msg");
 const form = document.getElementById("form");
@@ -75,10 +76,11 @@ if (errCode) {
           "Authorization": "Bearer " + token,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ password: a })
+        body: JSON.stringify(nonce ? { password: a, nonce } : { password: a })
       });
-      const body = await r.json();
-      if (!r.ok) throw new Error(body.message || body.error_description || ("HTTP " + r.status));
+      let body;
+      try { body = await r.json(); } catch (_) { body = {}; }
+      if (!r.ok) throw new Error(body.msg || body.message || body.error_description || body.error || JSON.stringify(body) || ("HTTP " + r.status));
       form.style.display = "none";
       hint.textContent = "完成";
       msg.className = "msg ok";
