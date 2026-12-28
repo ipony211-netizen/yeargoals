@@ -553,7 +553,12 @@ func (a *appModel) resetPasswordDialog(panel ui.Element) {
 	}
 
 	apply := func() {
-		token := parseRecoveryToken(a.resetLink.Peek())
+		rawLink := a.resetLink.Peek()
+		if strings.Contains(rawLink, "otp_expired") || strings.Contains(rawLink, "access_denied") {
+			errMsg.Set("这条重置链接已失效（过期或被邮箱安全扫描提前访问），请重新点「发送重置邮件」")
+			return
+		}
+		token := parseRecoveryToken(rawLink)
 		pwd := strings.TrimSpace(a.resetPwd.Peek())
 		if token == "" || len(token) < 20 {
 			errMsg.Set("请粘贴邮件里的完整重置链接（或等待链接自动打开 App）")
