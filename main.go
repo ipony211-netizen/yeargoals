@@ -1697,8 +1697,12 @@ func (a *appModel) accountView() {
 				ui.TextInput(confirm).Placeholder("再输入一次").Label("确认新密码").Style(s.Grow(1), s.MinWidth(140))
 			})
 			ui.Text(msg).Style(s.TextColor(s.Palette.Danger), s.FontSize(12))
-			ui.Row().Style(s.Gap(8)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.PrimaryButton("保存新密码").OnClick(change)
+				ui.Button("忘记当前密码？").OnClick(func() {
+					a.resetInfo.Set("")
+					a.resetOpen.Set(true)
+				})
 			})
 		})
 	})
