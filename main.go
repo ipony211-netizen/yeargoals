@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -51,8 +52,15 @@ type appModel struct {
 	resetPwd   *ui.Signal[string]
 	resetInfo   *ui.Signal[string]
 	recovery    string
-	calHover    *ui.Signal[string]
-	calSelected *ui.Signal[string]
+	calHover     *ui.Signal[string]
+	calSelected  *ui.Signal[string]
+	updateOpen   *ui.Signal[bool]
+	updateVer    *ui.Signal[string]
+	updateNotes  *ui.Signal[string]
+	updateProg   *ui.Signal[float64]
+	updateBusy   *ui.Signal[bool]
+	updateErr    *ui.Signal[string]
+	updateObject *mygo.Update
 }
 
 func newAppModel() *appModel {
@@ -105,6 +113,12 @@ func newAppModel() *appModel {
 		resetInfo:   ui.NewSignal(""),
 		calHover:    ui.NewSignal(""),
 		calSelected: ui.NewSignal(""),
+		updateOpen:  ui.NewSignal(false),
+		updateVer:   ui.NewSignal(""),
+		updateNotes: ui.NewSignal(""),
+		updateProg:  ui.NewSignal(0.0),
+		updateBusy:  ui.NewSignal(false),
+		updateErr:   ui.NewSignal(""),
 	}
 	a.recompute()
 	return a
@@ -410,6 +424,7 @@ func (a *appModel) view() {
 		ui.DialogFor(a.logGoal, func(g *Goal, panel ui.Element) { a.logEditor(g, panel) })
 		ui.DialogFor(a.delGoal, func(id string, panel ui.Element) { a.deleteConfirm(id, panel) })
 		ui.Dialog(a.resetOpen, func(panel ui.Element) { a.resetPasswordDialog(panel) })
+		ui.Dialog(a.updateOpen, func(panel ui.Element) { a.updateDialog(panel) })
 	})
 }
 
@@ -687,7 +702,7 @@ func (a *appModel) mainView() {
 		tabs := []struct{ Key, Label string }{
 			{"board", "目标看板"}, {"calendar", "打卡日历"}, {"trend", "趋势"},
 			{"summary", "年终总结"}, {"profile", "个人资料"},
-			{"theme", "主题外观"}, {"account", "账号"},
+			{"theme", "主题外观"}, {"account", "账号"}, {"about", "关于"},
 		}
 		if isMobile() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10), s.Gap(4)).Children(func() {
@@ -724,6 +739,8 @@ func (a *appModel) mainView() {
 				a.themeView()
 			case "account":
 				a.accountView()
+			case "about":
+				a.aboutView()
 			default:
 				a.boardView()
 			}
@@ -1713,6 +1730,149 @@ func (a *appModel) accountView() {
 	})
 }
 
+// ---------- About & auto-update ----------
+
+func (a *appModel) checkForUpdates(manual bool) {
+	if !mygo.Updater.Enabled() {
+		if manual && a.c != nil {
+			a.c.Toast("当前版本不支持自动更新，请到官网下载最新版")
+		}
+		return
+	}
+	if manual {
+		a.status.Set("正在检查更新…")
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		defer cancel()
+		up, err := mygo.Updater.Check(ctx)
+		c := a.c
+		if c == nil {
+			return
+		}
+		c.Post(func() {
+			if err != nil {
+				if manual {
+					a.status.Set("检查更新失败：" + err.Error())
+				}
+				return
+			}
+			if up == nil {
+				if manual {
+					a.status.Set("已是最新版本")
+					c.Toast("已是最新版本")
+				}
+				return
+			}
+			if !manual && up.Version == a.cfg.SkipUpdate {
+				return
+			}
+			a.updateObject = up
+			a.updateVer.Set(up.Version)
+			a.updateNotes.Set(up.Notes)
+			a.updateProg.Set(0)
+			a.updateBusy.Set(false)
+			a.updateErr.Set("")
+			a.status.Set("发现新版本 " + up.Version)
+			a.updateOpen.Set(true)
+		})
+	}()
+}
+
+func (a *appModel) installUpdate() {
+	up := a.updateObject
+	if up == nil {
+		return
+	}
+	a.updateBusy.Set(true)
+	a.updateErr.Set("")
+	go func() {
+		err := up.Install(context.Background(), func(done, total int64) {
+			if total <= 0 || a.c == nil {
+				return
+			}
+			p := float64(done) / float64(total)
+			a.c.Post(func() { a.updateProg.Set(p) })
+		})
+		c := a.c
+		if c == nil {
+			return
+		}
+		c.Post(func() {
+			a.updateBusy.Set(false)
+			if err != nil {
+				a.updateErr.Set("安装失败：" + err.Error())
+				return
+			}
+			mygo.App.Relaunch()
+		})
+	}()
+}
+
+func (a *appModel) skipUpdate() {
+	if a.updateObject != nil {
+		a.cfg.SkipUpdate = a.updateObject.Version
+		_ = a.cfg.save()
+	}
+	a.updateOpen.Set(false)
+}
+
+func (a *appModel) aboutView() {
+	ui.ScrollView().Style(s.Grow(1), s.Padding(16), s.Gap(14)).Children(func() {
+		ui.Column().Style(cardStyle).Children(func() {
+			ui.Text("年度目标").Style(s.FontSize(24), s.FontWeight(s.Bold))
+			ui.Text(func() string {
+				return "版本 " + mygo.App.Version()
+			}).Style(s.TextColor(s.Palette.Accent), s.FontSize(14), s.FontWeight(s.Bold))
+			ui.Text("用 Go + MyGo 构建的原生桌面应用，数据通过 Supabase 在你的设备间同步。").
+				Style(s.FontSize(13), mutedStyle)
+			ui.Text(a.status).Style(s.FontSize(12), mutedStyle)
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				ui.PrimaryButton("检查更新").OnClick(func() { a.checkForUpdates(true) })
+				ui.Button("更新日志").OnClick(func() {
+					_ = mygo.Shell.OpenExternal("https://github.com/ipony211-netizen/yeargoals/releases")
+				})
+				ui.Button("官网下载").OnClick(func() {
+					_ = mygo.Shell.OpenExternal("https://ipony211-netizen.github.io/yeargoals/")
+				})
+			})
+			if isMobile() {
+				ui.Text("Android 版请从官网或 GitHub Releases 下载新安装包更新。").
+					Style(s.FontSize(12), mutedStyle)
+			}
+		})
+
+		ui.Column().Style(cardStyle).Children(func() {
+			ui.Text("自动更新").Style(titleStyle)
+			ui.Text("每次启动会自动检查 GitHub 上的新版本；发现更新时弹窗提示，一键下载安装并重启。所有更新包都经过 Ed25519 签名校验。").
+				Style(s.FontSize(13), mutedStyle)
+		})
+	})
+}
+
+func (a *appModel) updateDialog(panel ui.Element) {
+	panel.Label("发现新版本")
+	ui.Column().Style(dialogWidth(), s.Gap(12)).Children(func() {
+		ui.Text(func() string { return "发现新版本 " + a.updateVer.Get() }).Style(titleStyle)
+		ui.Text("当前版本：" + mygo.App.Version()).Style(s.FontSize(12), mutedStyle)
+		ui.Text(a.updateNotes).Style(s.FontSize(13), s.MaxLines(8))
+		ui.Show(a.updateBusy, func() {
+			ui.ProgressBar(func() float64 { return a.updateProg.Get() }).Style(s.Height(8), s.Radius(4))
+		})
+		ui.Text(a.updateErr).Style(s.TextColor(s.Palette.Danger), s.FontSize(12))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
+			ui.Button("跳过此版本").OnClick(func() { a.skipUpdate() })
+			ui.Button("稍后").OnClick(func() { a.updateOpen.Set(false) })
+			ui.PrimaryButton(func() string {
+				if a.updateBusy.Get() {
+					return "安装中…"
+				}
+				return "立即更新并重启"
+			}).Disabled(a.updateBusy).OnClick(func() { a.installUpdate() })
+		})
+	})
+}
+
 func main() {
 	a := newAppModel()
 	mygo.App.SetName("年度目标")
@@ -1743,6 +1903,7 @@ func main() {
 			a.resetOpen.Set(true)
 		}
 		a.refresh()
+		a.checkForUpdates(false)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

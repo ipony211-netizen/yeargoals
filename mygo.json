@@ -2,9 +2,16 @@
   "name": "年度目标",
   "slug": "yeargoals",
   "identifier": "com.example.yeargoals",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "out": "build",
   "urlSchemes": ["yeargoals"],
+  "fileAssociations": [
+    { "ext": ["txt"], "name": "文本文稿", "mimeType": "text/plain" }
+  ],
+  "updates": {
+    "publicKey": "WiABaO0pQIUfrvvlKqLvCX1vN8CR+hewBWOmxEZ4v3o=",
+    "github": "ipony211-netizen/yeargoals"
+  },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }

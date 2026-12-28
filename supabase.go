@@ -27,6 +27,7 @@ type Config struct {
 	Profile    Profile `json:"profile,omitempty"`
 	Theme      string  `json:"theme,omitempty"`
 	Appearance string  `json:"appearance,omitempty"`
+	SkipUpdate string  `json:"skip_update,omitempty"`
 }
 
 func configPath() (string, error) {
