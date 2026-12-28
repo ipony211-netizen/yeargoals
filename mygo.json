@@ -2,7 +2,7 @@
   "name": "年度目标",
   "slug": "yeargoals",
   "identifier": "com.example.yeargoals",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "out": "build",
   "urlSchemes": ["yeargoals"],
   "fileAssociations": [

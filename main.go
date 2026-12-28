@@ -61,6 +61,7 @@ type appModel struct {
 	updateBusy   *ui.Signal[bool]
 	updateErr    *ui.Signal[string]
 	updateObject *mygo.Update
+	menuOpen     *ui.Signal[bool]
 }
 
 func newAppModel() *appModel {
@@ -119,6 +120,7 @@ func newAppModel() *appModel {
 		updateProg:  ui.NewSignal(0.0),
 		updateBusy:  ui.NewSignal(false),
 		updateErr:   ui.NewSignal(""),
+		menuOpen:    ui.NewSignal(false),
 	}
 	a.recompute()
 	return a
@@ -655,15 +657,17 @@ func (a *appModel) mainView() {
 			a.editing.Set(nil)
 			a.goalEdit.Set(true)
 		}
+		var avatarBtn ui.Element
 		profileBtn := func() {
-			ui.Button(func() string {
-				if isMobile() {
-					return ""
-				}
-				return displayName(a.profile.Get(), a.cfg.Email)
-			}).OnClick(func() { a.page.Set("profile") }).Children(func() {
-				a.avatarView(24)
-			})
+			ui.Button("").Label("个人菜单").
+				OnClick(func() { a.menuOpen.Set(!a.menuOpen.Peek()) }).
+				Ref(&avatarBtn).
+				Children(func() {
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						a.avatarView(26)
+						ui.Text("▾").Style(s.FontSize(11), mutedStyle)
+					})
+				})
 		}
 
 		// Top bar
@@ -698,32 +702,22 @@ func (a *appModel) mainView() {
 			})
 		}
 
-		// Tabs
+		// Avatar popover menu
+		ui.Popover(avatarBtn, a.menuOpen, func(panel ui.Element) {
+			panel.Style(s.Width(260), s.Padding(10), s.Radius(12))
+			a.accountMenu()
+		}, ui.Placement{Side: ui.SideBottom, Align: s.End, Offset: 6})
+
+		// Tabs: only the four core views
 		tabs := []struct{ Key, Label string }{
-			{"board", "目标看板"}, {"calendar", "打卡日历"}, {"trend", "趋势"},
-			{"summary", "年终总结"}, {"profile", "个人资料"},
-			{"theme", "主题外观"}, {"account", "账号"}, {"about", "关于"},
+			{"board", "目标看板"}, {"calendar", "打卡日历"}, {"trend", "趋势"}, {"summary", "年终总结"},
 		}
-		if isMobile() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 10), s.Gap(4)).Children(func() {
-				for start := 0; start < len(tabs); start += 4 {
-					ui.Row().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-						for _, t := range tabs[start:min(start+4, len(tabs))] {
-							item := t
-							ui.Button(item.Label).Style(s.Grow(1), s.Padding(6, 4)).
-								OnClick(func() { a.page.Set(item.Key) })
-						}
-					})
-				}
-			})
-		} else {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16), s.Gap(6)).Children(func() {
-				for _, t := range tabs {
-					item := t
-					ui.Button(item.Label).OnClick(func() { a.page.Set(item.Key) })
-				}
-			})
-		}
+		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16), s.Gap(6)).Children(func() {
+			for _, t := range tabs {
+				item := t
+				ui.Button(item.Label).Style(s.Grow(1)).OnClick(func() { a.page.Set(item.Key) })
+			}
+		})
 
 		ui.Dynamic(func() {
 			switch a.page.Get() {
@@ -734,18 +728,68 @@ func (a *appModel) mainView() {
 			case "summary":
 				a.summaryView()
 			case "profile":
-				a.profileView()
+				a.subPage("个人资料", a.profileView)
 			case "theme":
-				a.themeView()
+				a.subPage("主题外观", a.themeView)
 			case "account":
-				a.accountView()
+				a.subPage("账号与安全", a.accountView)
 			case "about":
-				a.aboutView()
+				a.subPage("关于", a.aboutView)
 			default:
 				a.boardView()
 			}
 		})
 	})
+}
+
+func (a *appModel) subPage(title string, build func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(8, 16), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Button("‹ 返回").OnClick(func() { a.page.Set("board") })
+			ui.Text(title).Style(s.FontWeight(s.Bold), s.FontSize(15))
+		})
+		build()
+	})
+}
+
+func (a *appModel) accountMenu() {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Padding(6, 6, 10, 6)).Children(func() {
+		a.avatarView(44)
+		ui.Column().Style(s.Gap(2)).Children(func() {
+			ui.Text(func() string {
+				return displayName(a.profile.Get(), a.cfg.Email)
+			}).Style(s.FontWeight(s.Bold), s.FontSize(15))
+			ui.Text(a.cfg.Email).Style(s.FontSize(12), mutedStyle, s.MaxLines(1))
+		})
+	})
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+	nav := func(label, page string) {
+		ui.Button(label).Style(s.Width(s.Fill), s.Padding(9, 10)).
+			OnClick(func() {
+				a.menuOpen.Set(false)
+				a.page.Set(page)
+			})
+	}
+	nav("个人资料", "profile")
+	nav("主题外观", "theme")
+	nav("账号与安全", "account")
+	nav("关于", "about")
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+	ui.Button("退出登录").Style(s.Width(s.Fill), s.Padding(9, 10),
+		s.TextColor(s.Palette.Danger)).OnClick(func() {
+		a.menuOpen.Set(false)
+		a.signOutNow()
+	})
+	ui.Text("版本 " + mygo.App.Version()).Style(s.FontSize(11), mutedStyle, s.Padding(8, 6, 2, 6))
+}
+
+func (a *appModel) signOutNow() {
+	a.client.signOut()
+	a.cfg = a.client.cfg
+	a.signedIn.Set(false)
+	a.setData(nil, nil)
+	a.page.Set("board")
+	a.status.Set("已退出登录")
 }
 
 func (a *appModel) boardView() {
@@ -1663,14 +1707,7 @@ func (a *appModel) accountView() {
 			ui.Text(a.status).Style(mutedStyle)
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				ui.PrimaryButton("立即同步").OnClick(func() { a.refresh() })
-				ui.Button("退出登录").OnClick(func() {
-					a.client.signOut()
-					a.cfg = a.client.cfg
-					a.signedIn.Set(false)
-					a.setData(nil, nil)
-					a.page.Set("board")
-					a.status.Set("已退出登录")
-				})
+				ui.Button("退出登录").OnClick(func() { a.signOutNow() })
 			})
 		})
 
